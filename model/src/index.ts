@@ -7,17 +7,8 @@ import type {
   SUniversalPColumnId,
 } from "@platforma-sdk/model";
 import { kind } from "@platforma-open/milaboratories.repertoire-mutation-heatmap.kind";
-import {
-  makeDrillDownChartState,
-  makeLandscapeChartState,
-  mapChartStates,
-  withEmptyNAValue,
-  withErrorOpacityRange,
-  withParentOnXAxis,
-  withRegionColoursReseeded,
-  withStickyLayout,
-  withYAnnotationTitleAtBottom,
-} from "./chart-state";
+import { dataModel } from "./data-model";
+import { applyParams, templateParams } from "./params";
 import { dedupByLeafId, exactMatch, outputPColumns, poolSpecByRef } from "./render-utils";
 import { drillDownTableModel } from "./drill-down-table";
 import {
@@ -32,18 +23,7 @@ import {
   STATE_MATRIX,
   VARIANT_KEY_AXIS,
 } from "./specs";
-import type {
-  BlockArgs,
-  BlockData,
-  BlockDataV1,
-  BlockDataV2,
-  BlockDataV3,
-  BlockDataV4,
-  BlockDataV5,
-  BlockDataV6,
-  BlockDataV7,
-  LandscapePanel,
-} from "./types";
+import type { BlockArgs, BlockData, LandscapePanel } from "./types";
 
 // The model's public surface is the package root; the files are an internal split.
 export type * from "./types";
@@ -65,8 +45,6 @@ import {
   buildDatasetOptions,
   ColumnsCollection,
   createGlobalPObjectId,
-  createPlDataTableStateV2,
-  DataModelBuilder,
   createPFrameForGraphs,
   deriveDistinctLabels,
   isPColumnSpec,
@@ -286,77 +264,6 @@ export function drillDownHref(mutationId: string): `/drilldown?m=${string}` {
 // Subtitle fallback when no dataset is selected yet.
 const NO_DATASET_LABEL = "No dataset selected";
 
-const dataModel = new DataModelBuilder({ kind })
-  .from<BlockDataV1>("v1")
-  // Nothing to carry over: the v1 state described a chart that no longer exists.
-  .migrate<BlockDataV2>("v2", (v1) => ({ ...v1, singleMutantHeatmapStates: {} }))
-  .migrate<BlockDataV3>("v3", (v2) => ({
-    ...v2,
-    singleMutantHeatmapState: withEmptyNAValue(v2.singleMutantHeatmapState),
-    singleMutantHeatmapStates: Object.fromEntries(
-      Object.entries(v2.singleMutantHeatmapStates).map(([key, state]) => [
-        key,
-        withEmptyNAValue(state),
-      ]),
-    ),
-  }))
-  .migrate<BlockDataV4>("v4", (v3) => ({ ...v3, ...mapChartStates(v3, withParentOnXAxis) }))
-  // Per-position variant browsing, in one step. This feature was never released, so the several
-  // versions it passed through during development are not history anyone's project has to walk —
-  // v4 is the last shape that shipped.
-  //
-  // Adds the drill-down list and the one chart and table state they share, and drops the saved
-  // region colour mapping so the palette the region column now declares can seed it. Without
-  // that last part a chart keeps whatever mapping it built for itself, and a landscape and a
-  // drill-down go on colouring the same region differently.
-  .migrate<BlockDataV5>("v5", (v4) => ({
-    ...v4,
-    drillDowns: [],
-    drillDownChartState: makeDrillDownChartState(),
-    drillDownTableState: createPlDataTableStateV2(),
-    ...mapChartStates(v4, withRegionColoursReseeded),
-  }))
-  // The Y-axis amino acid tracks: their titles go below the map, on every saved chart.
-  .migrate<BlockDataV6>("v6", (v5) => ({
-    ...v5,
-    ...mapChartStates(v5, withYAnnotationTitleAtBottom),
-    drillDownChartState: withYAnnotationTitleAtBottom(v5.drillDownChartState),
-  }))
-  // The reversed error opacity, on the landscape and drill-down charts.
-  .migrate<BlockDataV7>("v7", (v6) => ({
-    ...v6,
-    singleMutantHeatmapState: withErrorOpacityRange(v6.singleMutantHeatmapState),
-    singleMutantHeatmapStates: Object.fromEntries(
-      Object.entries(v6.singleMutantHeatmapStates).map(([key, state]) => [
-        key,
-        withErrorOpacityRange(state),
-      ]),
-    ),
-    drillDownChartState: withErrorOpacityRange(v6.drillDownChartState),
-  }))
-  // Sticky axes and legend, no title in the chart, Y track titles on top: on every saved chart.
-  .migrate<BlockData>("v8", (v7) => ({
-    ...v7,
-    ...mapChartStates(v7, withStickyLayout),
-    drillDownChartState: withStickyLayout(v7.drillDownChartState),
-  }))
-  // The first four fields are the kind's init-params contract, and `.templateParams(...)`
-  // below projects the same four back out. `params` is optional: a block may be created
-  // without a template.
-  .init(({ params }) => ({
-    stateMatrixRef: params?.stateMatrixRef,
-    filterRef: params?.filterRef,
-    selectedParentId: params?.selectedParentId,
-    scoreRefs: params?.scoreRefs ?? [],
-    drillDowns: [],
-    drillDownChartState: makeDrillDownChartState(),
-    drillDownTableState: createPlDataTableStateV2(),
-    // The landing page opens with the Settings drawer out: a fresh block has nothing to plot,
-    // and Settings is the first thing the user needs. The page closes it when a run starts.
-    singleMutantHeatmapState: makeLandscapeChartState("Single Mutation Landscape", "settings"),
-    singleMutantHeatmapStates: {},
-  }));
-
 export const platforma = BlockModelV3.create({ dataModel, kind })
 
   .args<BlockArgs>((data) => {
@@ -381,16 +288,8 @@ export const platforma = BlockModelV3.create({ dataModel, kind })
     };
   })
 
-  // The inverse of the data model's `init`: the same four fields, so a project exported as a
-  // template and re-applied comes back with the dataset, the parent and the scores it went
-  // out with. The score ids name upstream blocks, as the two references do; applying a
-  // template points all of them at the blocks of the project being made.
-  .templateParams((data) => ({
-    stateMatrixRef: data.stateMatrixRef,
-    filterRef: data.filterRef,
-    selectedParentId: data.selectedParentId,
-    scoreRefs: data.scoreRefs,
-  }))
+  .templateParams(templateParams)
+  .applyParams(applyParams)
 
   // --- Input selection from the result pool ---
 
