@@ -1,5 +1,13 @@
 # @platforma-open/milaboratories.repertoire-mutation-heatmap.test
 
+## 1.0.16
+
+### Patch Changes
+
+- Updated dependencies [c2f0751]
+- Updated dependencies [4210e12]
+  - @platforma-open/milaboratories.repertoire-mutation-heatmap.model@1.6.0
+
 ## 1.0.15
 
 ### Patch Changes

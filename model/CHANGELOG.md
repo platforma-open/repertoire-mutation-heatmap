@@ -1,5 +1,15 @@
 # @platforma-open/milaboratories.repertoire-mutation-heatmap.model
 
+## 1.6.0
+
+### Minor Changes
+
+- c2f0751: Declare `applyParams`, so params can be written onto an existing block: they set the dataset, subset, parent and scores and keep the chart and table settings. Changing the dataset this way drops its old name from the subtitle and closes the open drill-downs, as picking a dataset in Settings does.
+
+### Patch Changes
+
+- 4210e12: Update the Platforma SDK to 1.97 (model, ui-vue and test).
+
 ## 1.5.2
 
 ### Patch Changes

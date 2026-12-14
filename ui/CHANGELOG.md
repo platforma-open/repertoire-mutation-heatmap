@@ -1,5 +1,14 @@
 # @platforma-open/milaboratories.repertoire-mutation-heatmap.ui
 
+## 1.6.0
+
+### Patch Changes
+
+- 4210e12: Update the Platforma SDK to 1.97 (model, ui-vue and test).
+- Updated dependencies [c2f0751]
+- Updated dependencies [4210e12]
+  - @platforma-open/milaboratories.repertoire-mutation-heatmap.model@1.6.0
+
 ## 1.5.2
 
 ### Patch Changes
